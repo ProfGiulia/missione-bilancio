@@ -1,7 +1,7 @@
-
 import { useState, useEffect } from 'react'
 import MissionOne from './MissionOne'
 import MissionTwo from './MissionTwo'
+import MissionThree from './MissionThree'
 import './App.css'
 import { jsPDF } from 'jspdf'
 
@@ -13,77 +13,131 @@ function loadProgress() {
     return {}
   }
 }
-function downloadCertificate(student, missionOneResult, missionTwoResult) {
-  const doc = new jsPDF()
-
-  const totalScore = missionOneResult.score + missionTwoResult.score
-  const totalQuestions = missionOneResult.total + missionTwoResult.total
+function downloadCertificate(student, missionOneResult, missionTwoResult, missionThreeResult) {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const totalScore = missionOneResult.score + missionTwoResult.score + missionThreeResult.score
+  const totalQuestions = missionOneResult.total + missionTwoResult.total + missionThreeResult.total
   const percentage = Math.round((totalScore / totalQuestions) * 100)
-
   const date = new Date().toLocaleDateString('it-IT')
 
-  // Sfondo
-  doc.setFillColor(245, 248, 250)
+  const navy = [25, 63, 82]
+  const teal = [39, 100, 119]
+  const gold = [190, 148, 67]
+  const paleGold = [234, 213, 168]
+  const ink = [39, 57, 68]
+  const muted = [94, 113, 123]
+  const ivory = [252, 250, 245]
+  const white = [255, 255, 255]
+
+  function text(value, x, y, size, color, style = 'normal', align = 'center', font = 'helvetica') {
+    doc.setFont(font, style)
+    doc.setFontSize(size)
+    doc.setTextColor(...color)
+    doc.text(String(value), x, y, { align })
+  }
+
+  function line(x1, y1, x2, y2, color, width = 0.3) {
+    doc.setDrawColor(...color)
+    doc.setLineWidth(width)
+    doc.line(x1, y1, x2, y2)
+  }
+
+  // Carta e doppia cornice
+  doc.setFillColor(...ivory)
   doc.rect(0, 0, 210, 297, 'F')
+  doc.setDrawColor(...navy)
+  doc.setLineWidth(0.65)
+  doc.rect(8, 8, 194, 281, 'S')
+  doc.setDrawColor(...gold)
+  doc.setLineWidth(0.25)
+  doc.rect(10.5, 10.5, 189, 276, 'S')
 
-  // Cornice
-  doc.setDrawColor(25, 65, 85)
-  doc.setLineWidth(1.5)
-  doc.rect(12, 12, 186, 273)
+  // Intestazione a contrasto e fregi geometrici
+  doc.setFillColor(...navy)
+  doc.rect(13, 13, 184, 60, 'F')
+  doc.setFillColor(...teal)
+  doc.triangle(13, 13, 43, 13, 13, 43, 'F')
+  doc.triangle(197, 73, 167, 73, 197, 43, 'F')
+  doc.setFillColor(...gold)
+  doc.rect(13, 73, 184, 1.1, 'F')
+  doc.setDrawColor(...paleGold)
+  doc.setLineWidth(0.45)
+  doc.circle(105, 26, 6, 'S')
+  text('MB', 105, 27.5, 11, paleGold, 'bold')
+  text('ATTESTATO DI PARTECIPAZIONE', 105, 46, 22, white, 'bold', 'center', 'times')
+  line(83, 52, 127, 52, paleGold, 0.45)
+  text('LABORATORIO DI ECONOMIA AZIENDALE', 105, 62, 10, paleGold, 'bold')
 
-  // Titolo
-  doc.setTextColor(25, 65, 85)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(25)
-  doc.text('ATTESTATO DI PARTECIPAZIONE', 105, 48, { align: 'center' })
-
-  doc.setFontSize(13)
+  // Intestazione nominativa
+  text('Si attesta che', 105, 89, 12, muted)
+  const fullName = `${student.name} ${student.surname}`.trim()
+  doc.setFont('times', 'bold')
+  let nameSize = 31
+  doc.setFontSize(nameSize)
+  while (doc.getTextWidth(fullName) > 164 && nameSize > 12) {
+    nameSize -= 1
+    doc.setFontSize(nameSize)
+  }
+  text(fullName, 105, 105, nameSize, navy, 'bold', 'center', 'times')
+  line(43, 111, 167, 111, gold, 0.35)
+  const classLabel = `Classe: ${student.className}`
   doc.setFont('helvetica', 'normal')
-  doc.text('LABORATORIO DI ECONOMIA AZIENDALE', 105, 62, { align: 'center' })
+  let classSize = 11
+  doc.setFontSize(classSize)
+  while (doc.getTextWidth(classLabel) > 164 && classSize > 8) {
+    classSize -= 0.5
+    doc.setFontSize(classSize)
+  }
+  text(classLabel, 105, 120, classSize, muted)
+  text('ha completato le tre missioni del laboratorio,', 105, 133, 12, ink)
+  text('dedicate alla riclassificazione e all’analisi di bilancio.', 105, 140, 12, ink)
 
-  // Nome studente
-  doc.setTextColor(40, 50, 60)
-  doc.setFontSize(14)
-  doc.text('Si attesta che', 105, 95, { align: 'center' })
+  // Risultati delle singole missioni
+  text('RISULTATI OTTENUTI', 105, 157, 11, navy, 'bold')
+  line(25, 160, 185, 160, paleGold)
+  const results = [
+    ['01', 'Missione 1 - Riclassificazione', missionOneResult],
+    ['02', 'Missione 2 - Individuazione errori', missionTwoResult],
+    ['03', 'Missione 3 - Analisi della redditività', missionThreeResult],
+  ]
 
-  doc.setTextColor(25, 65, 85)
-  doc.setFontSize(23)
-  doc.setFont('helvetica', 'bold')
-  doc.text(`${student.name} ${student.surname}`, 105, 113, { align: 'center' })
+  results.forEach(([number, label, result], i) => {
+    const y = 165 + i * 15
+    doc.setFillColor(...white)
+    doc.setDrawColor(224, 225, 219)
+    doc.setLineWidth(0.25)
+    doc.roundedRect(25, y, 160, 12, 2, 2, 'FD')
+    doc.setFillColor(...navy)
+    doc.roundedRect(28, y + 2, 10, 8, 1.2, 1.2, 'F')
+    text(number, 33, y + 7.3, 10, paleGold, 'bold')
+    text(label, 43, y + 7.5, 10.5, ink, 'normal', 'left')
+    text(`${result.score}/${result.total}`, 179, y + 7.6, 12, navy, 'bold', 'right')
+  })
 
-  doc.setFontSize(13)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(40, 50, 60)
-  doc.text(`Classe: ${student.className}`, 105, 125, { align: 'center' })
+  // Punteggio complessivo in evidenza
+  doc.setFillColor(...navy)
+  doc.roundedRect(25, 215, 160, 36, 3, 3, 'F')
+  doc.setDrawColor(...gold)
+  doc.setLineWidth(0.4)
+  doc.roundedRect(26.5, 216.5, 157, 33, 2, 2, 'S')
+  text('PUNTEGGIO FINALE', 105, 225, 10, paleGold, 'bold')
+  text(`${totalScore}/${totalQuestions} (${percentage}%)`, 105, 237, 25, white, 'bold')
+  doc.setFillColor(69, 100, 115)
+  doc.roundedRect(52, 242, 106, 2.5, 1.25, 1.25, 'F')
+  const progressWidth = Math.max(0, Math.min(106, 106 * totalScore / totalQuestions))
+  if (progressWidth > 0) {
+    doc.setFillColor(...gold)
+    const radius = Math.min(1.25, progressWidth / 2)
+    doc.roundedRect(52, 242, progressWidth, 2.5, radius, radius, 'F')
+  }
 
-  doc.text('ha completato con successo le due missioni del laboratorio,', 105, 148, { align: 'center' })
-  doc.text('dimostrando capacità di analisi e classificazione contabile.', 105, 157, { align: 'center' })
-
-  // Risultati
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(15)
-  doc.setTextColor(25, 65, 85)
-  doc.text('RISULTATI OTTENUTI', 105, 183, { align: 'center' })
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(13)
-  doc.setTextColor(40, 50, 60)
-  doc.text(`Missione 1 - Riclassificazione: ${missionOneResult.score}/${missionOneResult.total}`, 105, 198, { align: 'center' })
-  doc.text(`Missione 2 - Individuazione errori: ${missionTwoResult.score}/${missionTwoResult.total}`, 105, 209, { align: 'center' })
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(17)
-  doc.setTextColor(25, 65, 85)
-  doc.text(`PUNTEGGIO FINALE: ${totalScore}/${totalQuestions} (${percentage}%)`, 105, 232, { align: 'center' })
-
-  // Data
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(12)
-  doc.setTextColor(70, 80, 90)
-  doc.text(`Data di completamento: ${date}`, 105, 258, { align: 'center' })
+  // Data di rilascio
+  text(`Data di rilascio: ${date}`, 105, 268, 11, muted)
+  line(87, 276, 123, 276, gold, 0.4)
 
   doc.save(`Attestato_${student.surname}_${student.name}.pdf`)
 }
+
 function App() {
 const [student, setStudent] = useState(() =>
   loadProgress().student || {
@@ -106,6 +160,11 @@ const [missionOneResult, setMissionOneResult] = useState(() =>
 const [missionTwoResult, setMissionTwoResult] = useState(() =>
   loadProgress().missionTwoResult || null
 )
+const [missionThreeResult, setMissionThreeResult] = useState(() => {
+  const saved = loadProgress().missionThreeResult
+  return saved?.version === 2 ? saved : null
+})
+
 useEffect(() => {
   localStorage.setItem(
     'missione-bilancio-progress',
@@ -114,9 +173,10 @@ useEffect(() => {
       started,
       missionOneResult,
       missionTwoResult,
+      missionThreeResult,
     })
   )
-}, [student, started, missionOneResult, missionTwoResult])
+}, [student, started, missionOneResult, missionTwoResult, missionThreeResult])
   function handleChange(e) {
     const { name, value } = e.target
     setStudent(prev => ({ ...prev, [name]: value }))
@@ -158,14 +218,15 @@ useEffect(() => {
               </h1>
 
               <p className="hero-description">
-                Un'azienda, un bilancio da sistemare e alcuni errori da
-                scoprire. Mettiti alla prova e dimostra le tue competenze
+                Un'azienda, un bilancio da riclassificare, errori da scoprire
+                e indici di redditività da calcolare. Dimostra le tue competenze
                 di economia aziendale.
               </p>
 
               <div className="hero-tags">
                 <span>01 · Riclassificazione</span>
                 <span>02 · Caccia agli errori</span>
+                <span>03 · Analisi della redditività</span>
               </div>
             </div>
 
@@ -200,7 +261,7 @@ useEffect(() => {
                 </div>
                 <div className="document-stamp">DA VERIFICARE</div>
               </div>
-              <div className="floating-number">01 / 02</div>
+              <div className="floating-number">01 / 03</div>
             </div>
           </section>
 
@@ -211,7 +272,7 @@ useEffect(() => {
               <p>
                 La Rossi S.r.l. ha affidato al tuo studio di consulenza
                 un incarico importante. Prima di presentare il bilancio
-                alla banca, occorre verificarlo e riclassificarlo.
+                alla banca, occorre verificarlo, riclassificarlo e analizzarne la redditività.
               </p>
             </div>
 
@@ -237,6 +298,15 @@ useEffect(() => {
                     Controlla il lavoro di un collega e correggi
                     le classificazioni sbagliate.
                   </p>
+                </div>
+              </article>
+
+              <article className="mission-card">
+                <div className="mission-icon blue">03</div>
+                <div>
+                  <span className="card-label">TERZA MISSIONE</span>
+                  <h3>Analizza la redditività</h3>
+                  <p>Calcola gli indici di redditività della Rossi S.r.l.</p>
                 </div>
               </article>
             </div>
@@ -315,6 +385,16 @@ useEffect(() => {
       }
     }}
   />
+) : activeMission === 3 ? (
+  <MissionThree
+    onExit={() => setActiveMission(null)}
+    onComplete={(score, total) => {
+setMissionThreeResult(prev => prev ?? {
+  score,
+  total,
+  version: 2,
+})    }}
+  />
 ) : (
         <main className="dashboard">
           <div className="welcome-panel">
@@ -331,18 +411,18 @@ useEffect(() => {
             </p>
           </div>
 
-{missionOneResult && missionTwoResult && (
+{missionOneResult && missionTwoResult && missionThreeResult && (
   <div className="certificate-section">
-    <h2>Hai completato entrambe le missioni!</h2>
+    <h2>Hai completato tutte e tre le missioni!</h2>
     <p>
       Il tuo punteggio complessivo è{' '}
-      {missionOneResult.score + missionTwoResult.score}/
-      {missionOneResult.total + missionTwoResult.total}.
+      {missionOneResult.score + missionTwoResult.score + missionThreeResult.score}/
+      {missionOneResult.total + missionTwoResult.total + missionThreeResult.total}.
     </p>
     <button
       className="primary-button"
       onClick={() =>
-        downloadCertificate(student, missionOneResult, missionTwoResult)
+        downloadCertificate(student, missionOneResult, missionTwoResult, missionThreeResult)
       }
     >
       Scarica il tuo attestato PDF
@@ -387,6 +467,27 @@ useEffect(() => {
       {missionTwoResult ? (
         <span className="coming-soon">
           COMPLETATA · {missionTwoResult.score}/{missionTwoResult.total} RISPOSTE CORRETTE
+        </span>
+      ) : (
+        <span className="coming-soon">INIZIA LA MISSIONE →</span>
+      )}
+    </div>
+  </article>
+
+  <article
+    className="mission-card dashboard-card"
+    onClick={() => setActiveMission(3)}
+    style={{ cursor: 'pointer' }}
+  >
+    <div className="mission-icon blue">03</div>
+    <div>
+      <span className="card-label">TERZA MISSIONE</span>
+      <h3>Analizza la redditività</h3>
+      <p>Calcola gli indici di redditività della Rossi S.r.l.</p>
+
+      {missionThreeResult ? (
+        <span className="coming-soon">
+          COMPLETATA · {missionThreeResult.score}/{missionThreeResult.total} RISPOSTE CORRETTE
         </span>
       ) : (
         <span className="coming-soon">INIZIA LA MISSIONE →</span>
